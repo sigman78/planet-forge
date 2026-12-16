@@ -148,13 +148,19 @@ async function main() {
   // Directions the surface probe samples each frame (nadir, a ring around it, the path ahead).
   const probeDirs = Array.from({ length: PROBE_N }, () => new THREE.Vector3());
   const probeAllow = new Float32Array(PROBE_N);
+  // Camera paths need a direction-dependent height, including for future
+  // positions. The GPU probe only knows the previous frame's nadir.
+  function terrainRadius(dir: THREE.Vector3) {
+    const d = view.data!;
+    return view.surfaceRadiusKm(dir, (x, y, z) => sampleDir(d.height, d.N, x, y, z));
+  }
   controller.surface = (dir) => {
     const d = view.data;
     // While the hologram stands in, the old terrain must not push the camera around.
     if (!d || !view.group.visible) return controller.radius;
     // HQ rings: the GPU reports the drawn surface under the camera, so the margin for unknown relief can go.
-    if (!Number.isNaN(hqTerrain.probeRadius)) return Math.max(view.seaSolid ? controller.radius : -Infinity, hqTerrain.probeRadius + 0.003);
-    return view.surfaceRadiusKm(dir, (x, y, z) => sampleDir(d.height, d.N, x, y, z));
+    if (!tour.active && !Number.isNaN(hqTerrain.probeRadius)) return Math.max(view.seaSolid ? controller.radius : -Infinity, hqTerrain.probeRadius + 0.003);
+    return terrainRadius(dir);
   };
 
   // Height counter: the camera above whatever lies under it (terrain, or the sea, lava or ice shell when that is
@@ -272,18 +278,10 @@ async function main() {
   const captions = new Captions($('captions'));
   const poiLabels = new PoiLabels($('pois'));
   let pois: Poi[] = [];
-  const tour = new Tour({
-    controller,
-    radius: () => controller.radius,
-    sunDir: () => shared.uSunDir.value,
-    pois: () => pois,
-    caption: (kind, title, text) => captions.play([{ when: kind, title, text }], 0),
-    labels: (on) => ($('pois').hidden = !on),
-    done: () => {
-      captions.stop();
-      viewer.setTour(false);
-    },
-  });
+  const tour = new Tour(() => {
+    view.oceanMat.uniforms.uLavaGlow.value = look.lavaGlow;
+    viewer.setTour(false);
+  }, cue => sound.cue(cue));
   let atOpening = true;
   let opening = openingOrbit([]);
   function orbitView(radius: number, peak = 0) {
@@ -298,7 +296,7 @@ async function main() {
     sound.cue('orbit');
     controller.flyTo(orbitView(controller.radius, view.data.maxHeight / 1000), 1.4);
   }
-  controller.onUserInput = () => { atOpening = false; };
+  controller.onUserInput = () => { atOpening = false; tour.stop(); };
 
   /** overlay: keep the current world on screen under a faint hologram (live slider tweaks). */
   async function regenerate(overlay = false) {
@@ -480,13 +478,26 @@ async function main() {
     loadPreset, newSeed, returnToOrbit,
     toggleTour() {
       atOpening = false;
-      tour.toggle();
+      if (tour.active) tour.stop();
+      else {
+        captions.stop();
+        const info = view.data!.info;
+        tour.start({
+          name: info?.name ?? planetName(gen.seed),
+          archetype: archetypeLabel(info?.archetype ?? state.preset),
+          radius: controller.radius,
+          sun: shared.uSunDir.value.clone().normalize(),
+          surface: terrainRadius,
+          sea: look.oceanMode === 1 ? 'lava' : look.oceanMode === 0 ? 'water' : undefined,
+          pois,
+        });
+      }
       sound.cue(tour.active ? 'tour' : 'switch');
       return tour.active;
     },
     toggleCaptions: () => captions.toggle(),
     toggleLabels: () => (poiLabels.enabled = !poiLabels.enabled),
-  }, sound);
+  }, sound, tour);
 
   // ---- Tweakpane -------------------------------------------------------------------------------
   const pane = new Pane({ container: $('pane') });
@@ -743,8 +754,8 @@ async function main() {
     fps.begin();
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
-    time += dt;
-    if (env.dayCycle !== 0) {
+    if (!tour.paused) time += dt;
+    if (!tour.active && env.dayCycle !== 0) {
       env.sunAzimuth = ((env.sunAzimuth + env.dayCycle * dt + 540) % 360) - 180;
       applyEnv();
       paneRefreshT += dt;
@@ -754,12 +765,18 @@ async function main() {
       }
     }
     shared.uTime.value = time;
-    controller.update(dt);
+    const shot = tour.update(dt, camera.aspect, camera.fov);
+    if (shot) {
+      // At close range the incandescent sea can bloom across the entire shot.
+      view.oceanMat.uniforms.uLavaGlow.value = tour.chapter.lavaCloseup ? Math.min(look.lavaGlow, 4) : look.lavaGlow;
+      viewer.updateTour();
+    }
+    controller.update(dt, shot);
     if (view.group.visible) sound.height(controller.aboveGround / controller.radius);
     // Make room above the catalogue at orbit distance. The projection returns
     // to centre on approach, for clean captures and on portrait screens.
     const w = window.innerWidth, h = window.innerHeight;
-    const lift = state.hideUi || w < h ? 0 : (h <= 540 ? 14 : 32) * THREE.MathUtils.smoothstep(controller.altitude / controller.radius, .7, 2);
+    const lift = tour.active || state.hideUi || w < h ? 0 : (h <= 540 ? 14 : 32) * THREE.MathUtils.smoothstep(controller.altitude / controller.radius, .7, 2);
     if (camera.view?.offsetY !== lift || camera.view.fullWidth !== w || camera.view.fullHeight !== h) {
       camera.setViewOffset(w, h, 0, lift, w, h);
     }
@@ -774,16 +791,18 @@ async function main() {
     hqTerrain.maxLevels = state.hqLevels;
     hqTerrain.cellPx = state.hqCellPx;
     hqTerrain.update(camera, controller.aboveGround, view.terrainMat.uniforms.uPixelAngle.value, state.hqTerrain && view.group.visible);
-    hqTerrain.probe(renderer, probeDirs, probeAllow, controller.probeDirs(probeDirs, probeAllow), view.group.visible && view.data !== null, (view.terrainMat.uniforms.uVertexSpacing.value as number) * 2);
+    hqTerrain.probe(renderer, probeDirs, probeAllow, controller.probeDirs(probeDirs, probeAllow), !tour.active && view.group.visible && view.data !== null, (view.terrainMat.uniforms.uVertexSpacing.value as number) * 2);
     // The floor over the probed surface; 400 m over the baked heights until the first reading arrives.
     controller.minAltitude = Number.isNaN(hqTerrain.probeRadius) ? 0.4 : hqTerrain.activeLevels > 0 ? state.hqFloor : state.floor;
     controller.probeFloor = hqTerrain.probeFloor + 0.003;
     (view.terrainMat.uniforms.uViewPos.value as THREE.Vector3).copy(camera.position);
     if (view.group.visible) rocks.update(renderer, camera, controller.aboveGround, state.rocks, look.debug);
     nearShadow.update(renderer, view, hqTerrain, rocks, camera, controller.aboveGround, state.nearShadows && look.shadows > 0);
-    if (view.group.visible && !state.hideUi) poiLabels.update(camera, controller.radius, controller.altitude, window.innerWidth, window.innerHeight);
-    else poiLabels.update(camera, controller.radius, 0, 1, 1);
-    aglCounter.update();
+    if (!tour.active) {
+      if (view.group.visible && !state.hideUi) poiLabels.update(camera, controller.radius, controller.altitude, w, h);
+      else poiLabels.update(camera, controller.radius, 0, 1, 1);
+      aglCounter.update();
+    }
     camInfo.text = `alt ${controller.altitude.toFixed(1)} km · ${(controller.aboveGround * 1000).toFixed(0)} m above ground\nlat ${THREE.MathUtils.radToDeg(controller.lat).toFixed(1)}° lon ${THREE.MathUtils.radToDeg(controller.lon).toFixed(1)}°\nnear ${camera.near.toFixed(2)} far ${camera.far.toFixed(0)}`;
     const hq = state.hq && view.group.visible && shared.uHaze.value + shared.uMie.value * shared.uAtmoDensity.value > 0;
     pipeline.atmoUniforms.uHQ.value = hq ? 1 + state.hqDebug : 0;

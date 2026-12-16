@@ -1,3 +1,4 @@
+import type { Tour } from './tour.ts';
 import type { ViewerAudio } from './sound.ts';
 import type { PlanetBulk } from '../core/types.ts';
 import { archetypeLabel } from './presets.ts';
@@ -24,7 +25,7 @@ interface ViewerActions {
   toggleLabels(): boolean;
 }
 
-export function setupViewer(archetypes: string[], actions: ViewerActions, sound: ViewerAudio) {
+export function setupViewer(archetypes: string[], actions: ViewerActions, sound: ViewerAudio, playback: Tour) {
   const presets = $('presets');
   for (const key of archetypes) {
     const b = document.createElement('button');
@@ -49,7 +50,55 @@ export function setupViewer(archetypes: string[], actions: ViewerActions, sound:
   }
 
   const tour = $('tour') as HTMLButtonElement;
+  const previous = $('previous-shot') as HTMLButtonElement;
+  const next = $('next-shot') as HTMLButtonElement;
+  const pause = $('pause-tour');
+  const caption = $('cinema').querySelector<HTMLElement>('.shot-caption')!;
+  const progress = $('tour-progress');
+  let currentShot = 0;
+  let lastInput = 0;
+  const viewer = $('viewer');
+  function wakeControls() {
+    if (!playback.active) return;
+    lastInput = performance.now();
+    viewer.classList.remove('tour-idle');
+  }
+  window.addEventListener('pointermove', wakeControls, { passive: true });
+  window.addEventListener('keydown', wakeControls);
+  viewer.addEventListener('focusin', wakeControls);
+  function updateTour() {
+    viewer.classList.toggle('tour-idle', !playback.paused && performance.now() - lastInput > 3000);
+    if (currentShot !== playback.number) {
+      currentShot = playback.number;
+      $('shot-title').textContent = playback.chapter.title;
+      $('shot-detail').textContent = playback.chapter.detail;
+      $('shot-count').textContent = `${currentShot} / ${playback.count}`;
+      previous.disabled = currentShot === 1;
+      next.disabled = currentShot === playback.count;
+    }
+    caption.style.opacity = String(playback.paused ? 1 : playback.titleOpacity);
+    progress.style.transform = `scaleX(${playback.progress})`;
+  }
+  function setPaused(paused: boolean) {
+    playback.paused = paused;
+    pause.setAttribute('aria-pressed', String(paused));
+    pause.setAttribute('aria-label', paused ? 'Resume tour' : 'Pause tour');
+    pause.title = paused ? 'Resume (Space)' : 'Pause (Space)';
+  }
+  previous.onclick = () => playback.jump(playback.number - 2);
+  next.onclick = () => playback.jump(playback.number);
+  pause.onclick = () => setPaused(!playback.paused);
+
   function setTour(active: boolean) {
+    viewer.classList.toggle('touring', active);
+    viewer.classList.remove('tour-idle');
+    currentShot = 0;
+    if (active) {
+      panel();
+      setPaused(false);
+      wakeControls();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
     tour.setAttribute('aria-pressed', String(active));
     tour.querySelector('span')!.textContent = active ? 'Stop' : 'Tour';
     tour.title = active ? 'Stop tour (P)' : 'Tour this world (P)';
@@ -73,7 +122,14 @@ export function setupViewer(archetypes: string[], actions: ViewerActions, sound:
     $(id).onclick = () => panel($(id).getAttribute('aria-expanded') === 'true' ? undefined : id);
   }
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') panel();
+    if (e.key === 'Escape') {
+      panel();
+      playback.stop();
+    }
+    if (playback.active && e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) setPaused(!playback.paused);
+    }
   });
   const audioButton = $('sound') as HTMLButtonElement;
   audioButton.disabled = false;
@@ -98,5 +154,5 @@ export function setupViewer(archetypes: string[], actions: ViewerActions, sound:
   $('narration').onclick = () => $('narration').setAttribute('aria-pressed', String(actions.toggleCaptions()));
   $('labels').onclick = () => $('labels').setAttribute('aria-pressed', String(actions.toggleLabels()));
   for (const id of ['seed', 'settings', 'shortcuts', 'narration', 'labels']) $(id).removeAttribute('disabled');
-  return { select, setReady, setTour };
+  return { select, setReady, setTour, updateTour };
 }

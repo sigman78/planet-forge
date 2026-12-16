@@ -122,6 +122,45 @@ footer {
 #viewer:has(#pane:not([hidden]), #help:not([hidden])) + #agl { visibility: hidden; }
 #viewer[hidden] + #agl { bottom: 38px; }
 
+/* Tour playback */
+#cinema, .touring :is(#hud, #tools, #pois, #captions, #pane, #help, footer, #seed, #settings, #shortcuts),
+.touring + #agl { display: none; }
+#viewer.touring {
+  background: linear-gradient(#0006, transparent 17%, transparent 73%, #0009);
+}
+.touring .brand { opacity: .78; }
+.touring #cinema { display: block; }
+#viewer:has(#narration[aria-pressed=false]) .shot-caption { display: none; }
+.touring header { z-index: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .touring :is(header, .transport, .tour-track) { transition: opacity .25s; }
+  .tour-idle :is(header, .transport, .tour-track) { opacity: 0; transition-duration: .65s; }
+}
+.touring #tour { color: var(--fg); }
+#cinema .shot-caption {
+  position: absolute; bottom: 9%; left: 5%; max-width: min(75%, 650px);
+  text-shadow: 0 2px 12px #000, 0 1px 4px #000;
+}
+#shot-detail {
+  color: var(--accent); text-transform: uppercase; font: 600 clamp(10px, .9vw, 14px)/1.6 var(--mono);
+  letter-spacing: .15em; margin-bottom: 6px;
+}
+#shot-title { font-weight: 600; font-size: clamp(34px, 4.7vw, 86px); letter-spacing: -.03em; line-height: 1.08; }
+.transport {
+  position: absolute; right: var(--pad); bottom: 4%; display: flex; align-items: center;
+  text-shadow: 0 1px 4px black;
+}
+.transport button { background: transparent; border: 0; width: 42px; padding: 0; filter: drop-shadow(0 1px 3px #000); }
+.transport button:disabled { cursor: default; opacity: .3; }
+#shot-count { font: 12px var(--mono); margin-left: 8px; }
+.tour-track { position: absolute; bottom: 0; width: 100%; height: 3px; background: #ffffff24; }
+#tour-progress { background: var(--accent); height: 100%; transform-origin: left; }
+@media (max-width: 760px), (max-height: 500px) {
+  #cinema .shot-caption { bottom: 76px; max-width: 90%; }
+  .transport { bottom: 12px; }
+  #shot-title { font-size: 30px; }
+}
+
 /* Editor and shortcuts */
 #pane, #help { position: absolute; top: var(--top); right: var(--pad); width: min(340px, 100vw - 2 * var(--pad)); max-height: calc(100dvh - var(--top) - 14px); }
 #pane {

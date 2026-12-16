@@ -42,6 +42,25 @@
           </button>
         </nav>
       </header>
+      <section id="cinema" aria-label="Planet tour">
+        <div class="shot-caption">
+          <div id="shot-detail"></div>
+          <div id="shot-title"></div>
+        </div>
+        <div class="transport">
+          <button id="previous-shot" title="Previous shot" aria-label="Previous shot">
+            <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg>
+          </button>
+          <button id="pause-tour" title="Pause (Space)" aria-label="Pause tour" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path class="play" d="M8 5v14m8-14v14" stroke-width="4"/><path class="stop" d="M6 4l14 8-14 8z"/></svg>
+          </button>
+          <button id="next-shot" title="Next shot" aria-label="Next shot">
+            <svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg>
+          </button>
+          <span id="shot-count"></span>
+        </div>
+        <div class="tour-track"><div id="tour-progress"></div></div>
+      </section>
       <section id="hud" aria-label="World information">
         <div id="pclass"></div>
         <h1 id="pname"></h1>
@@ -84,6 +103,8 @@
           <dt>New seed</dt><dd>R</dd>
           <dt>Start / stop tour</dt><dd>P</dd>
           <dt>Labels / captions</dt><dd>L / T</dd>
+          <dt>Pause / resume tour</dt><dd>Space</dd>
+          <dt>Exit tour</dt><dd>Esc</dd>
           <dt>Sound</dt><dd>M</dd>
           <dt>Hide interface</dt><dd>H</dd>
           <dt>Lit / debug views</dt><dd>0 / 1–9</dd>

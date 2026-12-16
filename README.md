@@ -67,8 +67,12 @@ The generator runs in a Web Worker pool in the browser. It also runs in Node fro
 - **Sound** starts muted. Use the speaker button or `M` to enable it. Each archetype has its own ambient chord
   and wind filter. The seed sets the tuning, and wind grows stronger as you descend. Adjust ambience and
   effects independently under **Controls → Sound**. Sound pauses in background tabs.
-- **Tour** flies over the main landmarks, along the terminator and low across a lit feature, then climbs to the night
-  side for a crescent shot with the star rising past the limb. Any drag or scroll stops it.
+- **Tour** runs a one-minute sequence of six moving shots. The camera sweeps from crescent to daylight,
+  descends toward a landmark, pans around a second feature or shoreline, skims the terrain and climbs along
+  the terminator. The last shot uses the terrain silhouette to time the star's appearance.
+  The day cycle pauses during playback. Drag, scroll or use a flight key to take over at the current position.
+  Use the previous and next buttons to skip shots, even while paused. On desktop, move the pointer to reveal
+  the controls. Press `H` for a clean view without titles or controls.
 - Switching worlds pulls the camera back to the opening view while the hologram plays.
 - Generated worlds are cached in IndexedDB (6 most recent), keyed by the parameters and a hash of the generator source.
   A cached world comes back in about 0.1 s instead of about 3 s.
@@ -83,11 +87,12 @@ The generator runs in a Web Worker pool in the browser. It also runs in Node fro
 | `R` | New seed |
 | `O` | Return to the opening orbit |
 | `M` | Toggle sound |
-| `Esc` | Close the open panel |
+| `Esc` | Exit the tour or close the open panel |
 | `H` | Hide UI (for screenshots) |
 | `T` | Toggle captions |
 | `L` | Toggle landmark labels |
 | `P` | Start or stop the tour |
+| `Space` | Pause or resume the tour |
 | `0`–`9` | Debug views: lit, albedo, normals, height, splat, geologic map, temperature, volatiles, flow, cube faces |
 
 - The thumbnails at the bottom are example worlds. Picking one keeps your current seed and resolution.

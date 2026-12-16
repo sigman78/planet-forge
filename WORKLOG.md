@@ -773,3 +773,22 @@ sound that responds to the world and the flight.
   orbit, the scan, controls and mute. Offline stereo renders of all nine sound profiles at default levels
   peaked below 0.21 full scale in the sampled cue sequences. Both faders at zero produced silence.
   The orbit tests cover light angle, landmark visibility and projected size on three screen shapes.
+
+## 2026-12-16 — Directed tour
+
+Rust 78915 previously spent the opening 30 seconds hopping between four volcanoes at the same height.
+The new one-minute tour cuts between six moving shots. The render clock drives both the camera and the
+titles. Space pauses the shot, previous and next jump between chapters, and manual input takes over the
+current camera frame. The sun stays fixed during playback so the planned lighting survives a day cycle.
+
+- The approach favours a side-lit landmark. The next pass looks for a different feature or a coast.
+  Basalt 2 exposed two problems in early tests. A landmark-only path missed its lava lakes, and the default
+  orbital glow washed out the near view. On liquid worlds the planner now searches for an actual shore.
+  The two close shots cap lava glow at 4, then restore the configured value.
+- The low pass chooses a route with foreground relief and smooths an upper envelope of the height profile.
+  Planning samples the displaced surface by direction. The asynchronous GPU reading belongs to a previous
+  camera position and is disabled across the cuts. The final star reveal uses a sampled silhouette.
+- Checked sequences on Rust 78915, Cryo 2024, Basalt 2 and Wild 1 in Chromium. Exercised pause, chapter
+  jumps, interruption and replay. The automated checks cover all nine archetypes, an unlabelled sphere,
+  shoreline selection and playback timing. The local preview in out/Tylas-Tour.mp4 contains 1,800 frames
+  at 1280 × 720 and 30 fps, with the viewer's synthesised sound rendered against the flight altitude.

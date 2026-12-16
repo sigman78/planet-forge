@@ -21,6 +21,15 @@ export interface ViewState {
   userPitch: number;
 }
 
+/** Absolute pose for one frame of a directed shot. Forward is tangent to
+ * the globe, pitch is measured down from that tangent in radians. */
+export interface CameraShot {
+  up: THREE.Vector3;
+  forward: THREE.Vector3;
+  distance: number;
+  pitch: number;
+}
+
 interface Flight {
   q0: THREE.Quaternion;
   /** Shortest rotation taking the start position to the end position. */
@@ -463,9 +472,22 @@ export class PlanetCameraController {
     return this.autoPitch(this.radius + altitude, ground) - pitch;
   }
 
-  update(dt: number) {
+  update(dt: number, shot?: CameraShot) {
     const T = this.target;
-    if (this.flight) {
+    if (shot) {
+      // Write the manual target too, so a drag can take over on this exact frame.
+      // A cut is neither a velocity nor a reason to carry the previous floor.
+      this.flight = null;
+      this.spin.set(0, 0, 0);
+      this.flyGain = 0;
+      this.floorR = this.probeFloor = NaN;
+      this.hasPrev = false;
+      this.vel.set(0, 0, 0);
+      const right = _v.crossVectors(shot.forward, shot.up);
+      this.frame.setFromRotationMatrix(_m.makeBasis(right, shot.up, _w.copy(shot.forward).negate()));
+      T.frame.copy(this.frame);
+      T.altitude = this.altitude = shot.distance - this.radius;
+    } else if (this.flight) {
       // Scripted flight drives the view directly; the target follows, so nothing eases afterwards.
       const f = this.flight;
       f.t = Math.min(f.t + dt / f.duration, 1);
@@ -533,6 +555,7 @@ export class PlanetCameraController {
     this.altitude = r - this.radius;
 
     const altAboveGround = r - ground;
+    if (shot) T.userPitch = this.userPitch = this.userPitchFor(shot.pitch, this.altitude, ground);
     let pitch = this.autoPitch(r, ground) - this.userPitch;
     pitch = THREE.MathUtils.clamp(pitch, -0.3, Math.PI / 2);
     this.pitch = pitch;
