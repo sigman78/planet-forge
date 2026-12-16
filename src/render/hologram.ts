@@ -74,7 +74,7 @@ void main() {
 }`;
 
 function faceted(detail: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, detail).toNonIndexed();
+  const g = new THREE.IcosahedronGeometry(1, detail);
   const n = g.attributes.position.count;
   const bary = new Float32Array(n * 3);
   const face = new Float32Array(n);
@@ -129,6 +129,7 @@ export class Hologram {
     // Overlay mode: drawn faintly over the existing world (no depth test, dimmer).
     this.material.depthTest = !overlay;
     this.material.uniforms.uGain.value = overlay ? 0.35 : 1;
+    this.material.uniforms.uProgress.value = 0;
     if (this.state !== 'forging') {
       this.shape = 0;
       this.material.uniforms.uSeed.value = (seed % 997) * 0.37;

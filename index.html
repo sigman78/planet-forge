@@ -4,87 +4,93 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Planet Forge</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2226%22 fill=%22%23b5653a%22/%3E%3Ccircle cx=%2224%22 cy=%2226%22 r=%226%22 fill=%22%23ffb070%22/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='%23ffb768'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-    <style>
-      /* Generator knobs still on AUTO: the value shown is what the seed resolved to. */
-      #pane .pf-auto .tp-lblv_l { opacity: 0.55; font-style: italic; }
-      :root {
-        --fg: #d9e4ee;
-        --dim: #7d8fa3;
-        --accent: #ffb454;
-        --accent2: #5fd4ff;
-        --panel: rgba(10, 14, 22, 0.72);
-        --line: rgba(140, 170, 200, 0.18);
-      }
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; background: #000; color: var(--fg); overflow: hidden; font-family: 'Chakra Petch', system-ui, sans-serif; }
-      #app { position: fixed; inset: 0; }
-      canvas { display: block; width: 100%; height: 100%; cursor: grab; }
-      canvas:active { cursor: grabbing; }
-      #hud { position: fixed; left: 20px; top: 18px; pointer-events: none; user-select: none; max-width: 46vw; }
-      #hud .brand { font-size: 11px; letter-spacing: 0.42em; color: var(--dim); text-transform: uppercase; }
-      #hud .brand b { color: var(--accent); font-weight: 600; }
-      #hud .name { font-size: 34px; font-weight: 600; letter-spacing: 0.04em; margin-top: 4px; text-shadow: 0 0 24px rgba(95, 212, 255, 0.25); }
-      #hud .klass { font-size: 13px; color: var(--accent2); letter-spacing: 0.18em; text-transform: uppercase; }
-      #hud .facts { margin-top: 10px; font: 11px/1.7 'JetBrains Mono', monospace; color: var(--dim); white-space: pre; }
-      #hud .facts span { color: var(--fg); }
-      #hud i.scan-noise { font-style: normal; color: var(--accent2); opacity: 0.75; }
-      #hud b.scan-key { font-weight: 400; color: var(--accent); }
-      #pois { position: fixed; inset: 0; pointer-events: none; user-select: none; transition: opacity 0.3s; }
-      #pois .poi { position: absolute; left: 0; top: 0; will-change: transform; }
-      #pois .poi i { position: absolute; left: -3px; top: -3px; width: 4px; height: 4px; border: 1px solid var(--accent2); border-radius: 50%; box-shadow: 0 0 6px rgba(95, 212, 255, 0.6); }
-      #pois .poi i::after { content: ''; position: absolute; left: 5px; top: -1px; width: 16px; height: 1px; background: rgba(95, 212, 255, 0.55); transform: rotate(-38deg); transform-origin: 0 50%; }
-      #pois .poi b { position: absolute; left: 18px; top: -27px; font: 600 11px 'Chakra Petch', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--fg); text-shadow: 0 0 4px #000, 0 0 10px #000; }
-      #pois .poi span { position: absolute; left: 18px; top: -12px; font: 10px 'JetBrains Mono', monospace; white-space: nowrap; color: var(--dim); text-shadow: 0 0 4px #000, 0 0 8px #000; }
-      #pois .poi-basin b, #pois .poi-rift b { color: var(--accent); }
-      /* Height of the camera above whatever is under it (ground, sea, lava or ice); stays when the UI is hidden. */
-      #agl { position: fixed; left: 20px; bottom: 44px; font: 12px/1 'JetBrains Mono', monospace; color: var(--fg); pointer-events: none; user-select: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-      #agl:empty { display: none; }
-      #agl b { font-weight: 400; color: var(--dim); letter-spacing: 0.18em; margin-right: 8px; }
-      #help { position: fixed; left: 20px; bottom: 16px; font: 11px/1.6 'JetBrains Mono', monospace; color: var(--dim); pointer-events: none; }
-      #help kbd { color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: inherit; }
-      /* Formation history as subtitles: quiet, centred, no box. */
-      #captions { position: fixed; left: 50%; bottom: 46px; transform: translate(-50%, 6px); width: min(760px, 64vw); text-align: center; pointer-events: none; user-select: none; opacity: 0; transition: opacity 0.6s ease, transform 0.6s ease; text-shadow: 0 1px 3px #000, 0 0 18px rgba(0, 0, 0, 0.9); }
-      #captions.on { opacity: 1; transform: translate(-50%, 0); }
-      #captions .cap-head { font: 600 10px 'Chakra Petch', sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: var(--accent); opacity: 0.85; margin-bottom: 5px; }
-      #captions .cap-when { color: var(--accent2); margin-right: 12px; }
-      #captions .cap-text { font: 15px/1.5 'Chakra Petch', system-ui, sans-serif; color: rgba(230, 236, 245, 0.9); letter-spacing: 0.02em; }
-      #presets { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 60vw; }
-      #presets button { font: 600 11px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg); background: var(--panel); border: 1px solid var(--line); padding: 7px 12px; border-radius: 2px; cursor: pointer; backdrop-filter: blur(6px); }
-      #presets button:hover { border-color: var(--accent2); }
-      #presets button.active { border-color: var(--accent); color: var(--accent); }
-      #presets button.tour { margin-left: 14px; color: var(--accent2); }
-      #pane { position: fixed; right: 12px; top: 12px; width: 330px; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; }
-      #pane::-webkit-scrollbar { width: 6px; }
-      #pane::-webkit-scrollbar-thumb { background: var(--line); }
-      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #000; z-index: 10; transition: opacity 0.8s; font: 12px 'JetBrains Mono', monospace; color: var(--dim); letter-spacing: 0.2em; }
-      #boot.done { opacity: 0; pointer-events: none; }
-      #boot .err { color: #ff7b7b; letter-spacing: 0; max-width: 60ch; white-space: pre-wrap; }
-      @media (max-width: 760px) {
-        #pane { width: calc(100vw - 24px); top: auto; bottom: 12px; max-height: 45vh; }
-        #presets { top: auto; bottom: calc(45vh + 24px); max-width: 94vw; }
-        #hud .name { font-size: 24px; }
-        #help { display: none; }
-        #captions { width: 92vw; bottom: calc(45vh + 120px); }
-      }
-    </style>
+    <link rel="stylesheet" href="/src/app/viewer.css" />
   </head>
   <body>
     <div id="app"></div>
-    <div id="hud">
-      <div class="brand"><b>Planet</b> Forge</div>
-      <div class="name" id="pname">—</div>
-      <div class="klass" id="pclass"></div>
-      <div class="facts" id="pfacts"></div>
+    <div id="viewer">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="11"/>
+            <path d="M7 17C-5 28 6 29 20 21S40 3 28 9M9 24Q20 24 27 12M12 27Q21 26 27 19"/>
+            <circle cx="29" cy="6" r="2" fill="currentColor" stroke="none"/>
+          </svg>
+          Planet Forge
+        </div>
+        <nav aria-label="World actions">
+          <button id="tour" aria-label="Tour" title="Tour this world (P)" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24"><path class="play" d="M6 4l14 8-14 8z"/><path class="stop" d="M5 5h14v14H5z"/></svg>
+            <span>Tour</span>
+          </button>
+          <button id="seed" title="New seed (R)" aria-label="New seed" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3.5M14 9c1.5-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
+            <span>New seed</span>
+          </button>
+          <button id="settings" aria-controls="pane" aria-expanded="false" title="Controls" aria-label="Controls" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+            <span>Controls</span>
+          </button>
+          <button id="sound" aria-pressed="false" aria-label="Sound" title="Enable sound (M)" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="play" d="m16 10 5 5m0-5-5 5"/><path class="stop" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>
+          </button>
+          <button id="shortcuts" aria-controls="help" aria-expanded="false" title="Controls and shortcuts" aria-label="Help" disabled>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4 2.4Q12 12.2 12 13.5M12 16.5v.1"/></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="hud" aria-label="World information">
+        <div id="pclass"></div>
+        <h1 id="pname"></h1>
+        <div id="summary"></div>
+        <button id="details" aria-expanded="false" aria-controls="pfacts" hidden>
+          Full scan <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="pfacts" hidden></div>
+      </section>
+      <div id="pois"></div>
+      <div id="tools" role="group" aria-label="View options">
+        <button id="orbit" title="Return to orbit (O)" aria-label="Return to orbit" disabled>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
+        </button>
+        <button id="labels" title="Landmark labels (L)" aria-label="Landmark labels" aria-pressed="true" disabled>
+          <svg viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        </button>
+        <button id="narration" title="Formation captions (T)" aria-label="Captions" aria-pressed="true" disabled>
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10H7v4h3m7-4h-3v4h3"/></svg>
+        </button>
+      </div>
+      <div id="captions"></div>
+      <div id="status" role="status">Preparing textures…</div>
+      <footer>
+        <div id="gestures">Drag to orbit<br/>Scroll to zoom</div>
+        <nav id="presets" aria-label="World archetypes"></nav>
+      </footer>
+      <div id="pane" hidden></div>
+      <aside id="help" hidden>
+        <h2>Explore</h2>
+        <dl>
+          <dt>Orbit</dt><dd>Drag</dd>
+          <dt>Zoom</dt><dd>Scroll or pinch</dd>
+          <dt>Look around</dt><dd>Right or Shift + drag</dd>
+          <dt>Fly toward cursor</dt><dd>W A S D</dd>
+          <dt>Up / down</dt><dd>E / Q</dd>
+          <dt>Turn</dt><dd>Arrow keys</dd>
+          <dt>Fly faster</dt><dd>Hold Shift</dd>
+          <dt>Return to orbit</dt><dd>O</dd>
+          <dt>New seed</dt><dd>R</dd>
+          <dt>Start / stop tour</dt><dd>P</dd>
+          <dt>Labels / captions</dt><dd>L / T</dd>
+          <dt>Sound</dt><dd>M</dd>
+          <dt>Hide interface</dt><dd>H</dd>
+          <dt>Lit / debug views</dt><dd>0 / 1–9</dd>
+        </dl>
+      </aside>
     </div>
-    <div id="presets"></div>
-    <div id="pane"></div>
-    <div id="pois"></div>
-    <div id="captions"></div>
     <div id="agl"></div>
-    <div id="help"><kbd>drag</kbd> orbit · <kbd>wheel</kbd> zoom · <kbd>right-drag</kbd> look · <kbd>WASD</kbd> fly to cursor · <kbd>E/Q</kbd> up/down · <kbd>R</kbd> new seed · <kbd>H</kbd> hide UI · <kbd>T</kbd> captions · <kbd>L</kbd> labels · <kbd>P</kbd> tour · <kbd>1-9</kbd> debug views</div>
     <div id="boot">FORGING…</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

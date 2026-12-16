@@ -67,6 +67,7 @@ export class Tour {
   private index = 0;
   private timer = 0;
   private savedRotate = 0;
+  private previousInput: PlanetCameraController['onUserInput'] = null;
   active = false;
 
   constructor(private host: TourHost) {}
@@ -86,6 +87,7 @@ export class Tour {
     this.savedRotate = c.autoRotate;
     c.autoRotate = 0;
     // Any user input ends the tour where the camera is.
+    this.previousInput = c.onUserInput;
     c.onUserInput = () => this.stop();
     this.next();
   }
@@ -96,7 +98,7 @@ export class Tour {
     clearTimeout(this.timer);
     const c = this.host.controller;
     c.cancelFlight();
-    c.onUserInput = null;
+    c.onUserInput = this.previousInput;
     c.autoRotate = this.savedRotate;
     this.host.labels(true);
     this.host.done();

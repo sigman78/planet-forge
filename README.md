@@ -48,17 +48,25 @@ The generator runs in a Web Worker pool in the browser. It also runs in Node fro
 - **Light:** heightmap ray-marched cast shadows, cavity AO baked on the CPU and planetshine fill from the parent giant,
   so the night side is not pitch black.
 - **Atmosphere:** a Rayleigh/Mie post pass plus a low-altitude haze march.
-  - **HQ volumetrics** (on by default): a sun shadow-height map shades the dust and haze behind terrain, so peaks and
+  - **HQ volumetrics** (optional): a sun shadow-height map shades the dust and haze behind terrain, so peaks and
     canyon walls throw long shadow shafts at low sun. "Dust shafts" stretches them.
   - The air follows a smoothed map of the body's figure, so lumpy worlds keep their haze on the ground, not in space.
   - Density and haze scale with surface pressure: a faint hint on airless moons, dusty horizons on thin-air worlds.
 - **Surfaces:** glowing lava lakes and calderas, plus ice-shell and lava "sea" modes.
 
 ### Presentation
+
+![Rust 78915 in the viewer, with orbital labels and the archetype picker](docs/screenshots/viewer.jpg)
+
+- Each world opens near its highest-ranked nonpolar feature. With **auto look** on and the day cycle stopped,
+  the sun lights the terrain from the upper left. Turn off auto look to keep a manual sun position across worlds.
 - While a world forges, a faceted wireframe hologram blinks and fills in with progress. There is no loading screen.
-- Bulk facts decode into the HUD one by one, like scan results.
+- **Full scan** shows bulk measurements and the generation time. The four key measurements stay visible on desktop.
 - The formation history plays as quiet captions along the bottom of the screen.
-- Named landmark labels sit on the globe from orbit and fade out as you descend.
+- Up to three named landmarks appear in orbit, with fewer on narrow screens. Labels fade out as you descend.
+- **Sound** starts muted. Use the speaker button or `M` to enable it. Each archetype has its own ambient chord
+  and wind filter. The seed sets the tuning, and wind grows stronger as you descend. Adjust ambience and
+  effects independently under **Controls → Sound**. Sound pauses in background tabs.
 - **Tour** flies over the main landmarks, along the terminator and low across a lit feature, then climbs to the night
   side for a crescent shot with the star rising past the limb. Any drag or scroll stops it.
 - Switching worlds pulls the camera back to the opening view while the hologram plays.
@@ -73,14 +81,18 @@ The generator runs in a Web Worker pool in the browser. It also runs in Node fro
 | Wheel | Zoom (exponential, terrain-aware) |
 | Right-drag / Shift-drag | Heading and pitch; the view tilts toward the horizon as you descend |
 | `R` | New seed |
+| `O` | Return to the opening orbit |
+| `M` | Toggle sound |
+| `Esc` | Close the open panel |
 | `H` | Hide UI (for screenshots) |
 | `T` | Toggle captions |
 | `L` | Toggle landmark labels |
 | `P` | Start or stop the tour |
 | `0`–`9` | Debug views: lit, albedo, normals, height, splat, geologic map, temperature, volatiles, flow, cube faces |
 
-- The archetype buttons along the top pick an archetype.
-- The side panel exposes every generator parameter (with live regeneration), plus look, landform detail style,
+- The thumbnails at the bottom are example worlds. Picking one keeps your current seed and resolution.
+  Scroll the strip horizontally to see the other archetypes on smaller screens.
+- **Controls** opens the side panel. It exposes every generator parameter (with live regeneration), plus look, landform detail style,
   atmosphere, light, post, cache and debug settings. Parameters left on AUTO show the value the generator picked,
   dimmed, until you move them.
 - **Export** writes a `.planet` file for engine import tests: a JSON header plus raw face arrays

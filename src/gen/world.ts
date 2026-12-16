@@ -96,7 +96,7 @@ export const ARCHETYPES: Record<Exclude<Archetype, 'wild'>, ArchDef> = {
     style: 'shield', riseCount: [1, 2], riftStrength: [0.8, 1.2], scarps: [0, 0.2], lineae: [0, 0], chaos: [0.5, 0.9],
     floodLevel: [0.05, 0.12], erosion: [0.5, 0.9], dunes: [0.8, 1.3], salt: [0.3, 0.6], rays: [1, 4], polarCaps: [0.8, 1.2],
     crustRelief: 1, figure: [0.8, 1.1], relax: 0, faculae: [0, 2],
-    tints: [[1.0, 0.55, 0.34], [0.68, 0.44, 0.3], [1.0, 0.82, 0.76], [0.4, 0.31, 0.28], [1.1, 0.74, 0.56], [0.95, 0.66, 0.5], [1, 0.97, 0.95], [0.62, 0.45, 0.34]],
+    tints: [[1.18, 0.44, 0.25], [0.8, 0.35, 0.23], [1.0, 0.82, 0.76], [0.47, 0.25, 0.21], [1.28, 0.6, 0.43], [1.1, 0.54, 0.39], [1, 0.97, 0.95], [0.62, 0.45, 0.34]],
   },
   cinder: {
     family: 'rocky', radiusKm: [300, 1000], ironFrac: [0.55, 0.72], volatileFrac: [0, 0.004], ageGyr: [4.0, 4.6], insolation: [4, 9], tidal: [0, 0.3],
@@ -129,7 +129,7 @@ export const ARCHETYPES: Record<Exclude<Archetype, 'wild'>, ArchDef> = {
     style: 'cryo', riseCount: [0, 0], riftStrength: [0, 0.3], scarps: [0, 0], lineae: [0.9, 1.3], chaos: [0.8, 1.3],
     floodLevel: [0, 0], erosion: [0, 0], dunes: [0, 0], salt: [0.4, 0.8], rays: [1, 3], polarCaps: [0, 0],
     crustRelief: 0.35, figure: [0.2, 0.4], relax: 0.6,
-    tints: [[0.82, 0.55, 0.38], [0.95, 0.9, 0.86], [0.6, 0.5, 0.45], [0.92, 0.9, 0.88], [0.8, 0.86, 0.94], [0.7, 0.6, 0.55], [0.95, 1.0, 1.08], [1.05, 0.78, 0.6]],
+    tints: [[0.82, 0.55, 0.38], [0.95, 0.9, 0.86], [0.6, 0.5, 0.45], [0.92, 0.9, 0.88], [0.8, 0.86, 0.94], [0.7, 0.6, 0.55], [0.68, 0.87, 1.17], [1.1, 0.71, 0.46]],
   },
   'old ice': {
     family: 'ice', radiusKm: [300, 900], ironFrac: [0.05, 0.15], volatileFrac: [0.35, 0.5], ageGyr: [4.3, 4.6], insolation: [0.03, 0.05], tidal: [0, 0.5],
@@ -162,7 +162,7 @@ export const ARCHETYPES: Record<Exclude<Archetype, 'wild'>, ArchDef> = {
     style: 'shield', riseCount: [1, 2], riftStrength: [0.8, 1.3], scarps: [0, 0], lineae: [0, 0], chaos: [0, 0.2],
     floodLevel: [0.3, 0.45], erosion: [0.5, 0.9], dunes: [0, 0.3], salt: [0.1, 0.3], rays: [0, 2], polarCaps: [0, 0],
     crustRelief: 0.9, figure: [0.8, 1.1], relax: 0,
-    tints: [[0.62, 0.52, 0.46], [0.6, 0.52, 0.45], [0.8, 0.76, 0.76], [0.4, 0.36, 0.34], [0.85, 0.75, 0.68], [0.7, 0.6, 0.54], GREY, [0.9, 0.82, 0.62]],
+    tints: [[0.62, 0.52, 0.46], [0.6, 0.52, 0.45], [0.48, 0.62, 0.93], [0.4, 0.36, 0.34], [0.6, 0.65, 0.78], [0.52, 0.54, 0.63], GREY, [0.9, 0.82, 0.62]],
   },
   cryo: {
     family: 'cryovolcanic', radiusKm: [200, 600], ironFrac: [0.03, 0.1], volatileFrac: [0.4, 0.6], ageGyr: [4.3, 4.6], insolation: [0.002, 0.05], tidal: [6, 20],
@@ -173,7 +173,7 @@ export const ARCHETYPES: Record<Exclude<Archetype, 'wild'>, ArchDef> = {
     style: 'cryo', riseCount: [0, 0], riftStrength: [0.3, 0.7], scarps: [0, 0], lineae: [0.4, 0.8], chaos: [0.2, 0.5],
     floodLevel: [0, 0], erosion: [0, 0], dunes: [0, 0], salt: [0.9, 1.3], rays: [0, 2], polarCaps: [0, 0],
     crustRelief: 0.5, figure: [0.9, 1.25], relax: 0.7, cantaloupe: true, stripes: true,
-    tints: [[0.75, 0.68, 0.66], [0.95, 0.94, 0.95], [0.6, 0.58, 0.6], [0.95, 0.92, 0.94], [0.78, 0.84, 0.94], [0.65, 0.62, 0.64], [0.96, 1.0, 1.06], [1.05, 0.9, 0.92]],
+    tints: [[0.75, 0.68, 0.66], [0.95, 0.94, 0.95], [0.6, 0.58, 0.6], [0.95, 0.92, 0.94], [0.78, 0.84, 0.94], [0.65, 0.62, 0.64], [0.57, 0.97, 1.07], [1.05, 0.94, 1.0]],
   },
 };
 

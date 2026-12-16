@@ -750,3 +750,26 @@ Newest entries at the bottom. Times are local.
   per-texel slope-driven rock weight (`rk` in `surface.ts`, 12 degree band after the 3x3 blur) following a
   one-texel-wide wall as a bilinear staircase, or unit boundaries at texel scale (the unit debug view at 400 km shows
   jagged texel steps). Needs a seed and a location from the user.
+
+## 2026-12-16 — Planet presentation and sound
+
+Reviewing Rust 78915 showed that the near-noon opening light hid relief. At 390 × 844 the opening disc was
+wider than the screen and the preset buttons crossed the scan, captions and editor. The original branch
+contained no audio. The plan was to improve the orbital view first, make the editor optional, then add
+sound that responds to the world and the flight.
+
+- Frame the strongest nonpolar landmark with a 62° phase angle under auto look. Fit the projected disc to
+  both viewport axes and allow extra room for unusually high relief. Reduce and cool planetshine. Adjust
+  the material tints of Rust, Basalt, Ice shell and Cryo. These colours travel in look hints, so the
+  generator hash changes and production caches refill. Terrain generation and the file format are unchanged.
+- Use the lower strip for archetypes, with nine 160 px renders (about 81 KiB together). The example seeds
+  in display order are 26508, 445, 31337, 42, 777, 3, 2, 2024 and 1. Keep the current seed when switching.
+  Label placement measures both lines and limits simultaneous callouts according to screen size.
+- Sound starts muted. One Web Audio graph retunes with the seed and archetype. Altitude controls filtered
+  noise. The effects and ambience faders are independent. Mute fades the master before suspending the
+  context. Hidden tabs also suspend playback.
+- Checked the opening composition in Chromium on desktop, portrait and landscape viewports, including
+  returning from Cryo to cached Rust 78915 in the production build. Checked tour cancellation, return to
+  orbit, the scan, controls and mute. Offline stereo renders of all nine sound profiles at default levels
+  peaked below 0.21 full scale in the sampled cue sequences. Both faders at zero produced silence.
+  The orbit tests cover light angle, landmark visibility and projected size on three screen shapes.

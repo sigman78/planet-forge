@@ -8,6 +8,9 @@ import { generate, previewWorld } from './app/generate.ts';
 import { loadCached, storeCached, clearCache } from './app/cache.ts';
 import { Hologram } from './render/hologram.ts';
 import { Captions } from './app/captions.ts';
+import { openingOrbit, orbitAltitude } from './app/orbit.ts';
+import { ViewerAudio } from './app/sound.ts';
+import { setupViewer, showSummary } from './app/viewer.ts';
 import { Tour } from './app/tour.ts';
 import { ScanReadout } from './app/scan.ts';
 import { PoiLabels } from './app/pois.ts';
@@ -105,7 +108,7 @@ async function main() {
   {
     const s0 = new THREE.Scene();
     s0.add(holo.mesh);
-    camera.position.set(0, 350, 1900);
+    camera.position.set(0, 0, 600 + orbitAltitude(600, innerWidth, innerHeight, camera.fov));
     camera.lookAt(0, 0, 0);
     holo.begin(600, gen.seed);
     const t0 = performance.now();
@@ -262,10 +265,10 @@ async function main() {
       scene.remove(...objs);
     }
   }
-
   // ---- Generation ------------------------------------------------------------------------------
   let abort: AbortController | null = null;
   let regenTimer = 0;
+  const sound = new ViewerAudio();
   const captions = new Captions($('captions'));
   const poiLabels = new PoiLabels($('pois'));
   let pois: Poi[] = [];
@@ -275,15 +278,34 @@ async function main() {
     sunDir: () => shared.uSunDir.value,
     pois: () => pois,
     caption: (kind, title, text) => captions.play([{ when: kind, title, text }], 0),
-    labels: (on) => ($('pois').style.visibility = on ? '' : 'hidden'),
+    labels: (on) => ($('pois').hidden = !on),
     done: () => {
       captions.stop();
-      tourBtn.classList.remove('active');
+      viewer.setTour(false);
     },
   });
+  let atOpening = true;
+  let opening = openingOrbit([]);
+  function orbitView(radius: number, peak = 0) {
+    const altitude = orbitAltitude(radius, innerWidth, innerHeight, env.fov, peak);
+    controller.maxAltitude = Math.max(radius * 14, altitude * 1.2);
+    return { lat: opening.lat, lon: opening.lon, altitude, heading: 0, userPitch: 0 };
+  }
+  function returnToOrbit() {
+    if (!view.data) return;
+    tour.stop();
+    atOpening = true;
+    sound.cue('orbit');
+    controller.flyTo(orbitView(controller.radius, view.data.maxHeight / 1000), 1.4);
+  }
+  controller.onUserInput = () => { atOpening = false; };
+
   /** overlay: keep the current world on screen under a faint hologram (live slider tweaks). */
   async function regenerate(overlay = false) {
+    clearTimeout(regenTimer);
     abort?.abort();
+    $('status').textContent = 'Forging terrain…';
+    viewer.setReady(false);
     const ac = new AbortController();
     abort = ac;
     tour.stop();
@@ -291,6 +313,9 @@ async function main() {
     const t0 = performance.now();
     const params = structuredClone(gen);
     const session = ++forgeSession;
+    const reframe = !overlay || !view.data || !view.group.visible;
+    viewer.select(params.archetype);
+    if (reframe) sound.cue('forge');
     try {
       // Planets are cached in IndexedDB by parameters + generator version (not in dev: the generator changes).
       const useCache = state.cache && !import.meta.env.DEV;
@@ -302,27 +327,28 @@ async function main() {
         // Forging takes seconds: swap the old world for the hologram unless it finishes very quickly.
         const holoTimer = window.setTimeout(() => {
           if (ac.signal.aborted) return;
-          const swap = !overlay || !view.data;
+          const swap = reframe;
           holo.begin(swap ? pre.bulk.radiusKm : controller.radius, params.seed, !swap);
           if (swap) {
             view.group.visible = false;
             shared.uAtmoDensity.value = 0;
             shared.uHaze.value = 0;
             // Pull back to the opening view while the hologram forges (the new radius is already known).
-            if (framed) {
-              const R = pre.bulk.radiusKm;
-              controller.setRadius(R);
-              controller.maxAltitude = R * 14;
-              controller.flyTo({ altitude: R * 2.6, lat: 0.3, heading: 0, userPitch: 0 }, 2.5);
-              pulledBack = true;
-            }
+            const R = pre.bulk.radiusKm;
+            controller.setRadius(R);
+            if (framed) controller.flyTo(orbitView(R), 1.8);
+            else controller.setView(orbitView(R), true);
           }
         }, 150);
         try {
           planet = await generate(params, {
             signal: ac.signal,
-            onProgress: (_stage, frac) => {
-              if (!ac.signal.aborted) holo.setProgress(frac);
+            onProgress: (stage, frac) => {
+              if (ac.signal.aborted) return;
+              // The workers restart the fraction for each stage.
+              const progress = stage === 'terrain' ? frac * 0.5 : stage === 'erosion' ? 0.5 + frac * 0.3 : 0.8 + frac * 0.2;
+              holo.setProgress(progress);
+              $('status').textContent = stage === 'terrain' ? 'Forging terrain…' : stage === 'erosion' ? 'Carving terrain…' : 'Mapping surface…';
             },
           });
         } finally {
@@ -332,6 +358,7 @@ async function main() {
       }
       if (ac.signal.aborted) return;
       lastFromCache = cached;
+      state.preset = params.archetype;
       history.replaceState(null, '', `#${encodeURIComponent(state.preset)}/${params.seed}`);
       view.setPlanet(planet);
       // Dense low-altitude meshes are built while the world lands, not on the first dive.
@@ -344,16 +371,20 @@ async function main() {
       const R = planet.radius / 1000;
       const prevR = controller.radius;
       controller.setRadius(R);
-      controller.maxAltitude = R * 14;
-      // Small bodies vary a lot in size: reframe when the radius changes noticeably (the forge pull-back
-      // already did it on the hologram path).
-      if (!framed) {
-        controller.setView({ altitude: R * 2.6 }, true);
+      if (reframe) {
+        opening = openingOrbit(pois);
+        atOpening = true;
+        const target = orbitView(R, planet.maxHeight / 1000);
+        if (framed) controller.flyTo(target, 1.2);
+        else controller.setView(target, true);
         framed = true;
-      } else if (!pulledBack && Math.abs(R - prevR) / prevR > 0.15) {
-        controller.flyTo({ altitude: R * 2.6 }, 0.8);
+        if (state.autoLook && env.dayCycle === 0) {
+          env.sunAzimuth = opening.sunAzimuth;
+          env.sunElevation = opening.sunElevation;
+        }
+      } else if (Math.abs(R - prevR) / prevR > 0.15) {
+        controller.flyTo(orbitView(R, planet.maxHeight / 1000), 0.8);
       }
-      pulledBack = false;
       if (state.autoLook && planet.info) applyLookHints(planet.info.look, env, look, planet.info.bulk, planet.info.archetype, gen.seed);
       applyEnv();
       applyLook();
@@ -361,8 +392,13 @@ async function main() {
       pane.refresh();
       syncShown(planet.info?.resolved);
       updateHud(planet, performance.now() - t0, session, params.seed);
+      $('status').textContent = '';
+      viewer.setReady(true);
+      sound.arrive(params.archetype, params.seed, reframe);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
+        $('status').textContent = '';
+        viewer.setReady(!!view.data);
         console.error(e);
         view.group.visible = true;
         holo.finish(controller.radius);
@@ -373,7 +409,6 @@ async function main() {
     }
   }
   let framed = false;
-  let pulledBack = false;
   let lastFromCache = false;
   let forgeSession = 0;
   function scheduleRegen() {
@@ -404,12 +439,13 @@ async function main() {
       ['air', `${b.atmosphereKind} · ${pbar < 0.01 ? pbar.toExponential(1) : pbar.toFixed(2)} bar`],
     ];
   }
-  const classLabel = (archetype: string, seed: number) => `${archetypeLabel(archetype)} world · seed ${seed}`;
+  const classLabel = (archetype: string, seed: number) => `${archetypeLabel(archetype)} · seed ${seed}`;
 
   /** Scan readout of the bulk body as soon as a forge starts (the planning step is cheap). */
   function scanStart(session: number, params: GenParams, fast: boolean) {
     const pre = previewWorld(params);
     scanSession = session;
+    showSummary(pre.bulk);
     scan.begin(pre.name, classLabel(pre.archetype, params.seed), bulkRows(pre.bulk), fast);
     return pre;
   }
@@ -424,6 +460,7 @@ async function main() {
     else {
       // No scan running for this world (e.g. cache hit): quick full readout.
       scanSession = session;
+      if (info?.bulk) showSummary(info.bulk);
       const head = info?.bulk ? bulkRows(info.bulk) : [['radius', `${(p.radius / 1000).toFixed(0)} km`] as [string, string]];
       scan.begin(info?.name ?? planetName(seed), classLabel(info?.archetype ?? state.preset, seed), [...head, ...rows], true);
     }
@@ -432,40 +469,35 @@ async function main() {
   }
 
   // ---- Presets bar (archetypes) ----------------------------------------------------------------
-  const presetBar = $('presets');
   function loadPreset(name: string, keepSeed = true) {
     if (!GEN_PRESETS[name]) return;
     state.preset = name;
     gen = presetParams(name, { seed: keepSeed ? gen.seed : Math.floor(Math.random() * 100000), resolution: gen.resolution });
-    for (const b of presetBar.querySelectorAll('button')) b.classList.toggle('active', b.dataset.preset === name);
     rebuildGenPane();
     regenerate();
   }
-  for (const key of archetypes) {
-    const b = document.createElement('button');
-    b.textContent = archetypeLabel(key);
-    b.dataset.preset = key;
-    b.onclick = () => loadPreset(key);
-    presetBar.appendChild(b);
-  }
-  const tourBtn = document.createElement('button');
-  tourBtn.className = 'tour';
-  tourBtn.textContent = '▶ Tour';
-  tourBtn.title = 'Fly a tour of this world (P). Any drag or scroll stops it.';
-  function toggleTour() {
-    if (!view.group.visible) return;
-    tour.toggle();
-    tourBtn.classList.toggle('active', tour.active);
-  }
-  tourBtn.onclick = toggleTour;
-  presetBar.appendChild(tourBtn);
+  const viewer = setupViewer(archetypes, {
+    loadPreset, newSeed, returnToOrbit,
+    toggleTour() {
+      atOpening = false;
+      tour.toggle();
+      sound.cue(tour.active ? 'tour' : 'switch');
+      return tour.active;
+    },
+    toggleCaptions: () => captions.toggle(),
+    toggleLabels: () => (poiLabels.enabled = !poiLabels.enabled),
+  }, sound);
 
   // ---- Tweakpane -------------------------------------------------------------------------------
-  const pane = new Pane({ container: $('pane'), title: 'Planet Forge' });
+  const pane = new Pane({ container: $('pane') });
   pane.registerPlugin(EssentialsPlugin);
   const fps = pane.addBlade({ view: 'fpsgraph', label: 'fps', rows: 2 }) as unknown as { begin(): void; end(): void };
-  const tabs = pane.addTab({ pages: [{ title: 'Planet' }, { title: 'Look' }, { title: 'Light' }, { title: 'Debug' }] });
-  const [tPlanet, tLook, tLight, tDebug] = tabs.pages;
+  const tabs = pane.addTab({ pages: [{ title: 'Planet' }, { title: 'Look' }, { title: 'Light' }, { title: 'Debug' }, { title: 'Sound' }] });
+  const [tPlanet, tLook, tLight, tDebug, tSound] = tabs.pages;
+  tSound.addButton({ title: 'Toggle sound (M)' }).on('click', () => $('sound').click());
+  for (const key of ['ambience', 'effects'] as const) {
+    tSound.addBinding(sound.levels, key, { min: 0, max: 1, step: 0.01 }).on('change', () => sound.mix());
+  }
 
   // Planet tab
   tPlanet.addBinding(state, 'autoRegen', { label: 'live regen' });
@@ -660,23 +692,23 @@ async function main() {
     renderer.domElement.toBlob((b) => b && download(b, `${planetName(gen.seed)}_${gen.seed}.png`), 'image/png');
   });
 
-  // Renderer-side settings are cheap to apply, so any pane change re-applies them.
+  // Renderer-side settings are cheap to apply. Leave them alone while mixing audio.
   pane.on('change', () => {
+    if (tSound.selected) return;
     applyLook();
     applyEnv();
   });
 
   // ---- Keyboard --------------------------------------------------------------------------------
   window.addEventListener('keydown', (e) => {
-    if ((e.target as HTMLElement).tagName === 'INPUT') return;
-    if (e.key === 'r' || e.key === 'R') newSeed();
-    if (e.key === 'h' || e.key === 'H') {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches('input, textarea, select')) return;
+    const shortcuts: Record<string, string> = { r: 'seed', t: 'narration', l: 'labels', p: 'tour', o: 'orbit', m: 'sound' };
+    const action = shortcuts[e.key.toLowerCase()];
+    if (action) $(action).click();
+    if (e.key.toLowerCase() === 'h') {
       state.hideUi = !state.hideUi;
-      for (const id of ['pane', 'hud', 'presets', 'help', 'captions', 'pois']) $(id).style.display = state.hideUi ? 'none' : '';
+      $('viewer').hidden = state.hideUi;
     }
-    if (e.key === 't' || e.key === 'T') captions.toggle();
-    if (e.key === 'l' || e.key === 'L') poiLabels.enabled = !poiLabels.enabled;
-    if (e.key === 'p' || e.key === 'P') toggleTour();
     const dv = Object.values(DEBUG_VIEWS);
     if (/^[0-9]$/.test(e.key)) {
       look.debug = dv[Number(e.key)] ?? 0;
@@ -692,13 +724,17 @@ async function main() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     pipeline.setSize(w, h);
+    if (atOpening && !tour.active) {
+      const peak = view.group.visible && view.data ? view.data.maxHeight / 1000 : 0;
+      controller.setView(orbitView(controller.radius, peak), true);
+    }
   }
   window.addEventListener('resize', onResize);
 
   // ---- Boot ------------------------------------------------------------------------------------
   rebuildGenPane();
   loadPreset(state.preset);
-  controller.setView({ altitude: 1300, lat: 0.3, lon: 0.4 }, true);
+  controller.setView(orbitView(controller.radius), true);
 
   const timer = new THREE.Timer();
   let time = 0;
@@ -719,6 +755,14 @@ async function main() {
     }
     shared.uTime.value = time;
     controller.update(dt);
+    if (view.group.visible) sound.height(controller.aboveGround / controller.radius);
+    // Make room above the catalogue at orbit distance. The projection returns
+    // to centre on approach, for clean captures and on portrait screens.
+    const w = window.innerWidth, h = window.innerHeight;
+    const lift = state.hideUi || w < h ? 0 : (h <= 540 ? 14 : 32) * THREE.MathUtils.smoothstep(controller.altitude / controller.radius, .7, 2);
+    if (camera.view?.offsetY !== lift || camera.view.fullWidth !== w || camera.view.fullHeight !== h) {
+      camera.setViewOffset(w, h, 0, lift, w, h);
+    }
     holo.update(dt, time);
     sky.update(camera, renderer.getPixelRatio());
     // Low down, allow a denser mesh so crater rims and ridges stop looking faceted (the 512-texel heightmap is
@@ -737,7 +781,7 @@ async function main() {
     (view.terrainMat.uniforms.uViewPos.value as THREE.Vector3).copy(camera.position);
     if (view.group.visible) rocks.update(renderer, camera, controller.aboveGround, state.rocks, look.debug);
     nearShadow.update(renderer, view, hqTerrain, rocks, camera, controller.aboveGround, state.nearShadows && look.shadows > 0);
-    if (view.group.visible) poiLabels.update(camera, controller.radius, controller.altitude, window.innerWidth, window.innerHeight);
+    if (view.group.visible && !state.hideUi) poiLabels.update(camera, controller.radius, controller.altitude, window.innerWidth, window.innerHeight);
     else poiLabels.update(camera, controller.radius, 0, 1, 1);
     aglCounter.update();
     camInfo.text = `alt ${controller.altitude.toFixed(1)} km · ${(controller.aboveGround * 1000).toFixed(0)} m above ground\nlat ${THREE.MathUtils.radToDeg(controller.lat).toFixed(1)}° lon ${THREE.MathUtils.radToDeg(controller.lon).toFixed(1)}°\nnear ${camera.near.toFixed(2)} far ${camera.far.toFixed(0)}`;
