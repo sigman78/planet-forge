@@ -39,6 +39,29 @@ describe('tour direction', () => {
     }
   });
 
+  it('carries position, heading, pitch and velocity through every chapter boundary', () => {
+    const chapters = planTour({ ...sphere, sea: 'lava', surface: n => 500 + Math.max(0, n.x * 60) });
+    const dt = .001;
+    for (const aspect of [.46, 1.78]) {
+      for (let i = 1; i < chapters.length; i++) {
+        const left = chapters[i - 1], right = chapters[i];
+        const pose = (chapter: typeof left, t: number) => {
+          const { up, distance, forward, pitch, lavaCloseup } = chapter.sample(t, aspect, .414);
+          return [...up.multiplyScalar(distance / sphere.radius), ...forward, pitch, lavaCloseup];
+        };
+        const before = pose(left, 1 - dt / left.duration);
+        const at = pose(left, 1);
+        const after = pose(right, dt / right.duration);
+        expect(pose(right, 0)).toEqual(at);
+        for (let j = 0; j < at.length; j++) {
+          const incoming = (at[j] - before[j]) / dt;
+          const outgoing = (after[j] - at[j]) / dt;
+          expect(Math.abs(outgoing - incoming)).toBeLessThan(.002);
+        }
+      }
+    }
+  });
+
   it('brings the star out from behind an unlabelled world in portrait and landscape', () => {
     const shots = planTour(sphere);
     const end = shots[shots.length - 1];
@@ -48,6 +71,7 @@ describe('tour direction', () => {
         return up.cross(sphere.sun).length() * distance;
       };
       expect(offset(0)).toBeLessThan(sphere.radius);
+      expect(offset(.365)).toBeCloseTo(sphere.radius);
       expect(offset(1)).toBeGreaterThan(sphere.radius);
     }
   });
@@ -55,8 +79,13 @@ describe('tour direction', () => {
   it('only selects a lava coast where the sea meets land', () => {
     const wet = planTour({ ...sphere, sea: 'lava', surface: n => 500 + Math.max(0, n.x * 60) });
     const dry = planTour({ ...sphere, sea: 'lava', surface: () => 510 });
-    expect(wet.filter(c => c.lavaCloseup)).toHaveLength(2);
-    expect(dry.some(c => c.lavaCloseup)).toBe(false);
+    expect(wet.some(c => c.title === 'Lava coast')).toBe(true);
+    expect(dry.some(c => c.title === 'Lava coast')).toBe(false);
+    const glow = wet.map(c => c.sample(.5, 1, .414).lavaCloseup);
+    expect(glow[0]).toBe(0);
+    expect(glow[1]).toBeGreaterThan(0);
+    expect(glow[1]).toBeLessThan(1);
+    expect(glow.slice(2)).toEqual([1, 1, 0, 0]);
   });
 });
 

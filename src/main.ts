@@ -768,7 +768,7 @@ async function main() {
     const shot = tour.update(dt, camera.aspect, camera.fov);
     if (shot) {
       // At close range the incandescent sea can bloom across the entire shot.
-      view.oceanMat.uniforms.uLavaGlow.value = tour.chapter.lavaCloseup ? Math.min(look.lavaGlow, 4) : look.lavaGlow;
+      view.oceanMat.uniforms.uLavaGlow.value = THREE.MathUtils.lerp(look.lavaGlow, Math.min(look.lavaGlow, 4), shot.lavaCloseup);
       viewer.updateTour();
     }
     controller.update(dt, shot);

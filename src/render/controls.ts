@@ -476,7 +476,7 @@ export class PlanetCameraController {
     const T = this.target;
     if (shot) {
       // Write the manual target too, so a drag can take over on this exact frame.
-      // A cut is neither a velocity nor a reason to carry the previous floor.
+      // The planned path already accounts for terrain and owns the camera velocity.
       this.flight = null;
       this.spin.set(0, 0, 0);
       this.flyGain = 0;

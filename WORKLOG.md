@@ -792,3 +792,16 @@ current camera frame. The sun stays fixed during playback so the planned lightin
   jumps, interruption and replay. The automated checks cover all nine archetypes, an unlabelled sphere,
   shoreline selection and playback timing. The local preview in out/Tylas-Tour.mp4 contains 1,800 frames
   at 1280 × 720 and 30 fps, with the viewer's synthesised sound rendered against the flight altitude.
+
+## 2026-12-16 — Continuous tour flight
+
+The six chapter markers now share one sixty-second camera path. The planner chooses a low pass across
+a shoreline or a side-lit landmark and uses it to set the approach, climb and departure. Timed cubic
+curves carry the camera position and orientation through each marker. The terrain clearance profile
+covers the descent and climb as well as the low pass. Lava glow fades down and back up along the route.
+
+On Rust 78915 an early version went dark during the eclipse. Keeping the illuminated rim in frame fixed
+the composition, and adjusting the climb heading removed a brief burst of glare near 48 seconds.
+The new tests compare camera poses and velocities at each marker in landscape and portrait and check
+the star crossing against the arrival cue. The local recording in out/Tylas-Flight.mp4 uses the updated
+flight and the synthesised soundtrack.

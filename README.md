@@ -67,11 +67,11 @@ The generator runs in a Web Worker pool in the browser. It also runs in Node fro
 - **Sound** starts muted. Use the speaker button or `M` to enable it. Each archetype has its own ambient chord
   and wind filter. The seed sets the tuning, and wind grows stronger as you descend. Adjust ambience and
   effects independently under **Controls → Sound**. Sound pauses in background tabs.
-- **Tour** runs a one-minute sequence of six moving shots. The camera sweeps from crescent to daylight,
-  descends toward a landmark, pans around a second feature or shoreline, skims the terrain and climbs along
-  the terminator. The last shot uses the terrain silhouette to time the star's appearance.
+- **Tour** follows one continuous, one-minute flight. The camera descends from orbit toward a side-lit
+  landmark or shoreline, skims the terrain and climbs across the boundary between day and night.
+  As the camera pulls back, the star reappears over the planet's rim.
   The day cycle pauses during playback. Drag, scroll or use a flight key to take over at the current position.
-  Use the previous and next buttons to skip shots, even while paused. On desktop, move the pointer to reveal
+  Use the previous and next buttons to skip between chapters, even while paused. On desktop, move the pointer to reveal
   the controls. Press `H` for a clean view without titles or controls.
 - Switching worlds pulls the camera back to the opening view while the hologram plays.
 - Generated worlds are cached in IndexedDB (6 most recent), keyed by the parameters and a hash of the generator source.

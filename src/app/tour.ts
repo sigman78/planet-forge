@@ -1,8 +1,7 @@
 import { MathUtils } from 'three';
 import { planTour, type Chapter, type TourWorld } from './tourPlan.ts';
 
-/** Playback runs on the render clock. Every chapter is a moving shot, with
- * a clean cut between tracks instead of interpolating through the planet. */
+/** Chapter markers and cues share the continuous flight's render clock. */
 export class Tour {
   private chapters: Chapter[] = [];
   private index = 0;
